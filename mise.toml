@@ -1,0 +1,53 @@
+[tools]
+java = "temurin-17"
+gitleaks = "latest"
+shellcheck = "latest"
+shfmt = "latest"
+
+[tasks.dev]
+description = "Assemble debug APK"
+run = 'ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}" ./gradlew --no-daemon assembleDebug'
+
+[tasks.build]
+description = "Assemble debug and release APKs"
+run = 'ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}" ./gradlew --no-daemon assembleDebug assembleRelease'
+
+[tasks.test]
+description = "Run JVM unit tests for debug and release variants"
+run = 'ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}" ./gradlew --no-daemon testDebugUnitTest testReleaseUnitTest'
+
+[tasks.lint]
+description = "Run Android Lint and shell script lint (bash -n, shellcheck)"
+run = '''
+set -euo pipefail
+ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}" ./gradlew --no-daemon lintDebug
+bash -n scripts/*.sh
+shellcheck -S warning scripts/*.sh
+'''
+
+[tasks.format]
+description = "Format shell scripts with shfmt"
+run = 'shfmt -w -i 2 -ci scripts/*.sh'
+
+[tasks."format:check"]
+description = "Check shell script formatting with shfmt"
+run = 'shfmt -d -i 2 -ci scripts/*.sh'
+
+[tasks.gifs]
+description = "Deterministically regenerate docs/gifs/*.gif using headless Chromium and FFmpeg"
+run = './scripts/generate-gifs.sh'
+
+[tasks.secrets]
+description = "Scan git history and workspace for leaked secrets with gitleaks"
+run = 'gitleaks git --no-banner --redact'
+
+[tasks.check]
+description = "Run all verification checks (tests, lint, format:check, build, secrets)"
+run = '''
+set -euo pipefail
+ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}" ./gradlew --no-daemon testDebugUnitTest testReleaseUnitTest lintDebug assembleDebug assembleRelease
+bash -n scripts/*.sh
+shellcheck -S warning scripts/*.sh
+shfmt -d -i 2 -ci scripts/*.sh
+gitleaks git --no-banner --redact
+'''

@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>RJ Files Renderer</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    width: 960px;
+    height: 540px;
+    overflow: hidden;
+    background: #080F21;
+    color: #F5F7FA;
+    font-family: "JetBrainsMono Nerd Font", "JetBrainsMono NF", "Adwaita Mono", "Liberation Mono", "DejaVu Sans Mono", monospace;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: geometricPrecision;
+  }
+
+  .page {
+    position: relative;
+    width: 960px;
+    height: 540px;
+    display: flex;
+    flex-direction: column;
+    background: #080F21;
+  }
+
+  /* Header (padding: 28dp 56dp 8dp 56dp) */
+  .header {
+    padding: 28px 56px 8px 56px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .title-row {
+    display: flex;
+    align-items: center;
+  }
+
+  .heart {
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+
+  .title {
+    margin-left: 10px;
+    font-size: 22px;
+    font-weight: 700;
+    color: #F5F7FA;
+    letter-spacing: 0.4px;
+    line-height: 1.15;
+  }
+
+  .mode-badge {
+    margin-left: 14px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #7DCFFF;
+    background: #13213D;
+    border: 1px solid #2B3F6B;
+    border-radius: 6px;
+    line-height: 1.2;
+  }
+
+  .fallback-chip {
+    margin-left: auto;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #7DCFFF;
+    background: #0E172E;
+    border: 1px solid #4263A6;
+    border-radius: 6px;
+    line-height: 1.2;
+  }
+
+  .path-view {
+    margin-top: 6px;
+    font-size: 14px;
+    color: #8B93A1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Top Action Bar (padding: 6dp 56dp 10dp 56dp) */
+  .action-bar {
+    padding: 6px 56px 10px 56px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .btn {
+    padding: 9px 13px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #CFE3FF;
+    background: #152341;
+    border: 1px solid #2B3F6B;
+    border-radius: 8px;
+    white-space: nowrap;
+    line-height: 1.2;
+  }
+
+  .btn.primary {
+    padding: 9px 16px;
+    border: 2px solid #4263A6;
+  }
+
+  .btn.disabled {
+    background: #0E172E;
+    border: 1px solid #1B2846;
+    color: #4E5A73;
+  }
+
+  .btn.focused {
+    background: #7AA2F7;
+    border: 3px solid #7DCFFF;
+    color: #080F21;
+    padding: 8px 15px;
+    box-shadow: 0 0 14px rgba(122, 162, 247, 0.45);
+  }
+
+  .btn.focused:not(.primary) {
+    padding: 8px 12px;
+  }
+
+  .btn.pressed {
+    background: #5D89E8;
+    border: 3px solid #7DCFFF;
+    color: #080F21;
+    padding: 8px 15px;
+    box-shadow: 0 0 18px rgba(125, 207, 255, 0.55);
+  }
+
+  /* Content area */
+  .content {
+    position: relative;
+    flex: 1;
+    padding: 4px 56px 12px 56px;
+    overflow: hidden;
+  }
+
+  .list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding: 11px 18px;
+    border-radius: 8px;
+    border: 2px solid transparent;
+    min-height: 44px;
+  }
+
+  .row.focused {
+    background: #1C3260;
+    border: 2px solid #7AA2F7;
+  }
+
+  .row.focused::before {
+    content: "";
+    position: absolute;
+    left: 3px;
+    top: 6px;
+    bottom: 6px;
+    width: 5px;
+    border-radius: 2px;
+    background: #7DCFFF;
+  }
+
+  .row.pressed {
+    background: #24407A;
+    border: 2px solid #7DCFFF;
+  }
+
+  .row.pressed::before {
+    content: "";
+    position: absolute;
+    left: 3px;
+    top: 6px;
+    bottom: 6px;
+    width: 5px;
+    border-radius: 2px;
+    background: #7DCFFF;
+  }
+
+  .row-name {
+    flex: 1;
+    font-size: 17px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .row-name.root {
+    color: #7DCFFF;
+    font-weight: 700;
+  }
+
+  .row-name.up {
+    color: #7AA2F7;
+    font-weight: 700;
+  }
+
+  .row-name.dir {
+    color: #7DCFFF;
+    font-weight: 400;
+  }
+
+  .row-name.file {
+    color: #F5F7FA;
+    font-weight: 400;
+  }
+
+  .row-name.file-muted {
+    color: #7B88A1;
+    font-weight: 400;
+  }
+
+  .row-sub {
+    margin-left: 16px;
+    font-size: 13px;
+    color: #8B93A1;
+    white-space: nowrap;
+  }
+
+  .empty-caption {
+    margin-top: 20px;
+    margin-left: 18px;
+    font-size: 15px;
+    color: #8B93A1;
+    line-height: 1.45;
+  }
+
+  /* Bottom hint bar */
+  .hint-bar {
+    background: #0B142B;
+    padding: 10px 56px 22px 56px;
+    font-size: 13px;
+    color: #8B93A1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Modal dialog overlay */
+  .dialog-scrim {
+    position: absolute;
+    inset: 0;
+    background: rgba(4, 8, 18, 0.72);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 20;
+  }
+
+  .dialog-box {
+    width: 480px;
+    background: #0E172E;
+    border: 1px solid #2B3F6B;
+    border-radius: 12px;
+    padding: 22px 24px 20px 24px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+  }
+
+  .dialog-heading {
+    font-size: 19px;
+    font-weight: 700;
+    color: #7DCFFF;
+  }
+
+  .dialog-input {
+    margin-top: 14px;
+    width: 100%;
+    padding: 10px 14px;
+    font-size: 16px;
+    border-radius: 8px;
+    background: #0E172E;
+    border: 1px solid #2B3F6B;
+    color: #F5F7FA;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+
+  .dialog-input.focused {
+    background: #152341;
+    border: 2px solid #7DCFFF;
+  }
+
+  .dialog-input .placeholder {
+    color: #8B93A1;
+  }
+
+  .caret {
+    display: inline-block;
+    width: 2px;
+    height: 18px;
+    background: #7DCFFF;
+    margin-left: 2px;
+    vertical-align: middle;
+  }
+
+  .dialog-btns {
+    margin-top: 18px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+  }
+
+  /* Confirmation toast */
+  .toast {
+    position: absolute;
+    left: 50%;
+    bottom: 62px;
+    transform: translateX(-50%);
+    background: #13213D;
+    border: 1.5px solid #7AA2F7;
+    color: #F5F7FA;
+    padding: 10px 20px;
+    border-radius: 20px;
+    font-size: 14px;
+    font-weight: 700;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    white-space: nowrap;
+    z-index: 30;
+  }
+
+  .toast-accent {
+    color: #7DCFFF;
+  }
+
+  /* Subtle D-pad key press indicator pill (bottom-right) */
+  .dpad-pill {
+    position: absolute;
+    right: 28px;
+    bottom: 14px;
+    padding: 5px 12px;
+    border-radius: 7px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    color: #080F21;
+    background: #7DCFFF;
+    border: 1px solid #CFE3FF;
+    box-shadow: 0 4px 14px rgba(125, 207, 255, 0.35);
+    z-index: 40;
+  }
+</style>
+</head>
+<body>
+<div class="page" id="app"></div>
+
+<script>
+(function () {
+  const HEART_SVG = '<svg class="heart" viewBox="0 0 24 24" aria-hidden="true">'
+    + '<path fill="#7DCFFF" d="M12,21 C12,21 3,14.7 3,8.9 C3,5.6 5.6,3.5 8.1,3.5 '
+    + 'C10,3.5 11.3,4.6 12,5.8 C12.7,4.6 14,3.5 15.9,3.5 C18.4,3.5 21,5.6 21,8.9 '
+    + 'C21,14.7 12,21 12,21 Z"/></svg>';
+
+  const TREE_HINT = "OK: Open folder  \u00B7  UP / RIGHT: Select this folder  \u00B7  LEFT / BACK: Up";
+  const FILE_HINT = "OK: Open  \u00B7  UP / RIGHT: Actions  \u00B7  LEFT / BACK: Up";
+
+  function treeButtons(state) {
+    return [
+      { id: "select", label: "\u2713 SELECT THIS FOLDER", primary: true, state: state.select || "" },
+      { id: "up", label: "\u2191 UP", state: state.up || "" },
+      { id: "new", label: "+ NEW FOLDER", state: state.new || "" },
+      { id: "storage", label: "STORAGE", state: state.storage || "" },
+      { id: "cancel", label: "CANCEL", state: state.cancel || "" }
+    ];
+  }
+
+  function fileFallbackButtons(state) {
+    return [
+      { id: "up", label: "\u2191 UP", state: state.up !== undefined ? state.up : "disabled" },
+      { id: "refresh", label: "\u21BB REFRESH", state: state.refresh || "" },
+      { id: "cancel", label: "CANCEL", state: state.cancel || "" }
+    ];
+  }
+
+  const ROOT_ROWS = [
+    { kind: "up", label: "\u21B0 ..  (Switch storage)" },
+    { kind: "dir", label: "\u25B8 Alarms/" },
+    { kind: "dir", label: "\u25B8 Download/" },
+    { kind: "dir", label: "\u25B8 Movies/" },
+    { kind: "dir", label: "\u25B8 Tiviate/" },
+    { kind: "file-muted", label: "readme.txt", sub: "1.2 KB" }
+  ];
+
+  const TIVIATE_ROWS = [
+    { kind: "up", label: "\u21B0 ..  (Up one folder)" },
+    { kind: "file-muted", label: "tiviate_backup.tmb", sub: "48.2 KB" }
+  ];
+
+  const BACKUPS_ROWS = [
+    { kind: "up", label: "\u21B0 ..  (Up one folder)" }
+  ];
+
+  const FALLBACK_ROOT_ROWS = [
+    { kind: "dir", label: "\u25B8 Downloads/" },
+    { kind: "dir", label: "\u25B8 Tiviate/" }
+  ];
+
+  const FALLBACK_TIVIATE_ROWS = [
+    { kind: "up", label: "\u21B0 ..  (Up one folder)" },
+    { kind: "file", label: "tiviate_backup.tmb", sub: "48.2 KB" }
+  ];
+
+  const SCENES = {
+    "select-folder": [
+      {
+        mode: "SELECT FOLDER",
+        path: "Internal Storage  \u00B7  /storage/emulated/0",
+        buttons: treeButtons({}),
+        rows: ROOT_ROWS,
+        focusRow: 1,
+        hint: TREE_HINT
+      },
+      {
+        mode: "SELECT FOLDER",
+        path: "Internal Storage  \u00B7  /storage/emulated/0",
+        buttons: treeButtons({}),
+        rows: ROOT_ROWS,
+        focusRow: 2,
+        hint: TREE_HINT,
+        pill: "\u25BC DOWN"
+      },
+      {
+        mode: "SELECT FOLDER",
+        path: "Internal Storage  \u00B7  /storage/emulated/0",
+        buttons: treeButtons({}),
+        rows: ROOT_ROWS,
+        focusRow: 3,
+        hint: TREE_HINT,
+        pill: "\u25BC DOWN"
+      },
+      {
+        mode: "SELECT FOLDER",
+        path: "Internal Storage  \u00B7  /storage/emulated/0",
+        buttons: treeButtons({}),
+        rows: ROOT_ROWS,
+        focusRow: 4,
+        hint: TREE_HINT,
+        pill: "\u25BC DOWN"
+      },
+      {
+        mode: "SELECT FOLDER",
+        path: "Internal Storage  \u00B7  /storage/emulated/0",
+        buttons: treeButtons({}),
+        rows: ROOT_ROWS,
+        focusRow: 4,
+        pressRow: true,
+        hint: TREE_HINT,
+        pill: "OK"
+      },
+      {
+        mode: "SELECT FOLDER",
+        path: "Internal Storage  \u00B7  /storage/emulated/0/Tiviate",
+        buttons: treeButtons({ select: "focused" }),
+        rows: TIVIATE_ROWS,
+        focusRow: -1,
+        hint: TREE_HINT
+      },
+      {
+        mode: "SELECT FOLDER",
+        path: "Internal Storage  \u00B7  /storage/emulated/0/Tiviate",
+        buttons: treeButtons({ select: "pressed" }),
+        rows: TIVIATE_ROWS,
+        focusRow: -1,
+        hint: TREE_HINT,
+        pill: "OK"
+      },
+      {
+        mode: "SELECT FOLDER",
+        path: "Internal Storage  \u00B7  /storage/emulated/0/Tiviate",
+        buttons: treeButtons({ select: "focused" }),
+        rows: TIVIATE_ROWS,
+        focusRow: -1,
+        hint: TREE_HINT,
+        toastPrefix: "\u2713 ",
+        toast: "Selected: primary:Tiviate"
+      }
+    ],
+
+    "new-folder": [
+      {
+        mode: "SELECT FOLDER",
+        path: "Internal Storage  \u00B7  /storage/emulated/0/Tiviate",
+        buttons: treeButtons({ select: "focused" }),
+        rows: TIVIATE_ROWS,
+        focusRow: -1,
+        hint: TREE_HINT
+      },
+      {
+        mode: "SELECT FOLDER",
+        path: "Internal Storage  \u00B7  /storage/emulated/0/Tiviate",
+        buttons: treeButtons({ up: "focused" }),
+        rows: TIVIATE_ROWS,
+        focusRow: -1,
+        hint: TREE_HINT,
+        pill: "\u25B6 RIGHT"
+      },
+      {
+        mode: "SELECT FOLDER",
+        path: "Internal Storage  \u00B7  /storage/emulated/0/Tiviate",
+        buttons: treeButtons({ new: "focused" }),
+        rows: TIVIATE_ROWS,
+        focusRow: -1,
+        hint: TREE_HINT,
+        pill: "\u25B6 RIGHT"
+      },
+      {
+        mode: "SELECT FOLDER",
+        path: "Internal Storage  \u00B7  /storage/emulated/0/Tiviate",
+        buttons: treeButtons({ new: "pressed" }),
+        rows: TIVIATE_ROWS,
+        focusRow: -1,
+        hint: TREE_HINT,
+        pill: "OK"
+      },
+      {
+        mode: "SELECT FOLDER",
+        path: "Internal Storage  \u00B7  /storage/emulated/0/Tiviate",
+        buttons: treeButtons({}),
+        rows: TIVIATE_ROWS,
+        focusRow: -1,
+        hint: TREE_HINT,
+        dialog: { text: "", inputFocused: true, createState: "" }
+      },
+      {
+        mode: "SELECT FOLDER",
+        path: "Internal Storage  \u00B7  /storage/emulated/0/Tiviate",
+        buttons: treeButtons({}),
+        rows: TIVIATE_ROWS,
+        focusRow: -1,
+        hint: TREE_HINT,
+        dialog: { text: "Bac", inputFocused: true, createState: "" },
+        pill: "TYPE"
+      },
+      {
+        mode: "SELECT FOLDER",
+        path: "Internal Storage  \u00B7  /storage/emulated/0/Tiviate",
+        buttons: treeButtons({}),
+        rows: TIVIATE_ROWS,
+        focusRow: -1,
+        hint: TREE_HINT,
+        dialog: { text: "Backups", inputFocused: true, createState: "" },
+        pill: "TYPE"
+      },
+      {
+        mode: "SELECT FOLDER",
+        path: "Internal Storage  \u00B7  /storage/emulated/0/Tiviate",
+        buttons: treeButtons({}),
+        rows: TIVIATE_ROWS,
+        focusRow: -1,
+        hint: TREE_HINT,
+        dialog: { text: "Backups", inputFocused: false, createState: "focused" },
+        pill: "DONE"
+      },
+      {
+        mode: "SELECT FOLDER",
+        path: "Internal Storage  \u00B7  /storage/emulated/0/Tiviate",
+        buttons: treeButtons({}),
+        rows: TIVIATE_ROWS,
+        focusRow: -1,
+        hint: TREE_HINT,
+        dialog: { text: "Backups", inputFocused: false, createState: "pressed" },
+        pill: "OK"
+      },
+      {
+        mode: "SELECT FOLDER",
+        path: "Internal Storage  \u00B7  /storage/emulated/0/Tiviate/Backups",
+        buttons: treeButtons({ select: "focused" }),
+        rows: BACKUPS_ROWS,
+        focusRow: -1,
+        emptyCaption: "This folder is empty. Press OK on SELECT THIS FOLDER to choose it.",
+        hint: TREE_HINT
+      }
+    ],
+
+    "no-usb-fallback": [
+      {
+        mode: "OPEN FILE",
+        chip: "Mi Box Internal (No USB/SD)",
+        path: "/  \u00B7  USB/SD not mounted \u2014 using Mi Box internal storage",
+        buttons: fileFallbackButtons({ up: "disabled" }),
+        rows: FALLBACK_ROOT_ROWS,
+        focusRow: 0,
+        hint: FILE_HINT
+      },
+      {
+        mode: "OPEN FILE",
+        chip: "Mi Box Internal (No USB/SD)",
+        path: "/  \u00B7  USB/SD not mounted \u2014 using Mi Box internal storage",
+        buttons: fileFallbackButtons({ up: "disabled" }),
+        rows: FALLBACK_ROOT_ROWS,
+        focusRow: 1,
+        hint: FILE_HINT,
+        pill: "\u25BC DOWN"
+      },
+      {
+        mode: "OPEN FILE",
+        chip: "Mi Box Internal (No USB/SD)",
+        path: "/  \u00B7  USB/SD not mounted \u2014 using Mi Box internal storage",
+        buttons: fileFallbackButtons({ up: "disabled" }),
+        rows: FALLBACK_ROOT_ROWS,
+        focusRow: 1,
+        pressRow: true,
+        hint: FILE_HINT,
+        pill: "OK"
+      },
+      {
+        mode: "OPEN FILE",
+        chip: "Mi Box Internal (No USB/SD)",
+        path: "/Tiviate  \u00B7  USB/SD not mounted \u2014 using Mi Box internal storage",
+        buttons: fileFallbackButtons({ up: "" }),
+        rows: FALLBACK_TIVIATE_ROWS,
+        focusRow: 1,
+        hint: FILE_HINT
+      },
+      {
+        mode: "OPEN FILE",
+        chip: "Mi Box Internal (No USB/SD)",
+        path: "/Tiviate  \u00B7  USB/SD not mounted \u2014 using Mi Box internal storage",
+        buttons: fileFallbackButtons({ up: "focused" }),
+        rows: FALLBACK_TIVIATE_ROWS,
+        focusRow: -1,
+        hint: FILE_HINT,
+        pill: "\u25B6 RIGHT"
+      },
+      {
+        mode: "OPEN FILE",
+        chip: "Mi Box Internal (No USB/SD)",
+        path: "/Tiviate  \u00B7  USB/SD not mounted \u2014 using Mi Box internal storage",
+        buttons: fileFallbackButtons({ up: "", refresh: "focused" }),
+        rows: FALLBACK_TIVIATE_ROWS,
+        focusRow: -1,
+        hint: FILE_HINT,
+        pill: "\u25B6 RIGHT"
+      },
+      {
+        mode: "OPEN FILE",
+        chip: "Mi Box Internal (No USB/SD)",
+        path: "/Tiviate  \u00B7  USB/SD not mounted \u2014 using Mi Box internal storage",
+        buttons: fileFallbackButtons({ up: "", cancel: "focused" }),
+        rows: FALLBACK_TIVIATE_ROWS,
+        focusRow: -1,
+        hint: FILE_HINT,
+        pill: "\u25B6 RIGHT"
+      },
+      {
+        mode: "OPEN FILE",
+        chip: "Mi Box Internal (No USB/SD)",
+        path: "/Tiviate  \u00B7  USB/SD not mounted \u2014 using Mi Box internal storage",
+        buttons: fileFallbackButtons({ up: "", refresh: "focused" }),
+        rows: FALLBACK_TIVIATE_ROWS,
+        focusRow: -1,
+        hint: FILE_HINT,
+        pill: "\u25C0 LEFT"
+      },
+      {
+        mode: "OPEN FILE",
+        chip: "Mi Box Internal (No USB/SD)",
+        path: "/Tiviate  \u00B7  USB/SD not mounted \u2014 using Mi Box internal storage",
+        buttons: fileFallbackButtons({ up: "", refresh: "pressed" }),
+        rows: FALLBACK_TIVIATE_ROWS,
+        focusRow: -1,
+        hint: FILE_HINT,
+        pill: "OK",
+        toastPrefix: "\u21BB ",
+        toast: "Active root: local:Tiviate (Mi Box Internal)"
+      }
+    ]
+  };
+
+  function esc(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function render() {
+    const params = new URLSearchParams(window.location.search);
+    const sceneName = params.get("scene") || "select-folder";
+    const idx = parseInt(params.get("frame") || "0", 10);
+    const frames = SCENES[sceneName] || SCENES["select-folder"];
+    const f = frames[Math.max(0, Math.min(idx, frames.length - 1))];
+
+    const btnsHtml = f.buttons.map(function (b) {
+      const cls = ["btn"];
+      if (b.primary) cls.push("primary");
+      if (b.state) cls.push(b.state);
+      return '<div class="' + cls.join(" ") + '">' + esc(b.label) + "</div>";
+    }).join("");
+
+    const rowsHtml = f.rows.map(function (r, i) {
+      const cls = ["row"];
+      if (i === f.focusRow) {
+        cls.push(f.pressRow ? "pressed" : "focused");
+      }
+      const subHtml = r.sub ? '<div class="row-sub">' + esc(r.sub) + "</div>" : "";
+      return '<div class="' + cls.join(" ") + '">'
+        + '<div class="row-name ' + esc(r.kind) + '">' + esc(r.label) + "</div>"
+        + subHtml
+        + "</div>";
+    }).join("");
+
+    const emptyHtml = f.emptyCaption
+      ? '<div class="empty-caption">' + esc(f.emptyCaption) + "</div>"
+      : "";
+
+    let dialogHtml = "";
+    if (f.dialog) {
+      const inputCls = f.dialog.inputFocused ? "dialog-input focused" : "dialog-input";
+      const inputBody = f.dialog.text
+        ? esc(f.dialog.text) + (f.dialog.inputFocused ? '<span class="caret"></span>' : "")
+        : '<span class="placeholder">Folder name</span>' + (f.dialog.inputFocused ? '<span class="caret"></span>' : "");
+      const createCls = ["btn", "primary"];
+      if (f.dialog.createState) createCls.push(f.dialog.createState);
+      dialogHtml = '<div class="dialog-scrim"><div class="dialog-box">'
+        + '<div class="dialog-heading">New folder</div>'
+        + '<div class="' + inputCls + '">' + inputBody + "</div>"
+        + '<div class="dialog-btns">'
+        + '<div class="btn">CANCEL</div>'
+        + '<div class="' + createCls.join(" ") + '">CREATE</div>'
+        + "</div></div></div>";
+    }
+
+    const toastHtml = f.toast
+      ? '<div class="toast"><span class="toast-accent">' + esc(f.toastPrefix || "") + "</span>" + esc(f.toast) + "</div>"
+      : "";
+
+    const pillHtml = f.pill
+      ? '<div class="dpad-pill">[ ' + esc(f.pill) + " ]</div>"
+      : "";
+
+    const chipHtml = f.chip
+      ? '<div class="fallback-chip">' + esc(f.chip) + "</div>"
+      : "";
+
+    document.getElementById("app").innerHTML =
+      '<div class="header">'
+      + '<div class="title-row">'
+      + HEART_SVG
+      + '<div class="title">RJ FILES</div>'
+      + '<div class="mode-badge">' + esc(f.mode) + "</div>"
+      + chipHtml
+      + "</div>"
+      + '<div class="path-view">' + esc(f.path) + "</div>"
+      + "</div>"
+      + '<div class="action-bar">' + btnsHtml + "</div>"
+      + '<div class="content">'
+      + '<div class="list">' + rowsHtml + "</div>"
+      + emptyHtml
+      + "</div>"
+      + '<div class="hint-bar">' + esc(f.hint) + "</div>"
+      + dialogHtml
+      + toastHtml
+      + pillHtml;
+  }
+
+  render();
+})();
+</script>
+</body>
+</html>
